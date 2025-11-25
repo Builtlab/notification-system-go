@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.uber.org/zap"
+	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 )
 
@@ -22,11 +23,11 @@ type FCMProvider struct {
 
 // FCMMessage represents an FCM message
 type FCMMessage struct {
-	Token        string                 `json:"token,omitempty"`
-	Notification *FCMNotification       `json:"notification,omitempty"`
-	Data         map[string]string      `json:"data,omitempty"`
-	Android      *FCMAndroidConfig      `json:"android,omitempty"`
-	APNS         *FCMApnsConfig         `json:"apns,omitempty"`
+	Token        string            `json:"token,omitempty"`
+	Notification *FCMNotification  `json:"notification,omitempty"`
+	Data         map[string]string `json:"data,omitempty"`
+	Android      *FCMAndroidConfig `json:"android,omitempty"`
+	APNS         *FCMApnsConfig    `json:"apns,omitempty"`
 }
 
 // FCMNotification represents FCM notification payload
@@ -42,7 +43,7 @@ type FCMAndroidConfig struct {
 
 // FCMApnsConfig represents APNS-specific configuration
 type FCMApnsConfig struct {
-	Headers map[string]string `json:"headers,omitempty"`
+	Headers map[string]string      `json:"headers,omitempty"`
 	Payload map[string]interface{} `json:"payload,omitempty"`
 }
 
@@ -157,7 +158,9 @@ func (f *FCMProvider) Send(ctx context.Context, notification *Notification) erro
 
 // oauth2Transport is a simple transport that adds OAuth2 token
 type oauth2Transport struct {
-	source interface{ Token() (interface{}, error) }
+	source interface {
+		Token() (*oauth2.Token, error)
+	}
 }
 
 func (t *oauth2Transport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -166,14 +169,7 @@ func (t *oauth2Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 
-	// Type assert to get the AccessToken
-	type tokenWithAccess interface {
-		GetAccessToken() string
-	}
-
-	if tok, ok := token.(tokenWithAccess); ok {
-		req.Header.Set("Authorization", "Bearer "+tok.GetAccessToken())
-	}
+	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 
 	return http.DefaultTransport.RoundTrip(req)
 }
